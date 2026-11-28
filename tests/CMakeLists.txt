@@ -1,0 +1,7 @@
+add_executable(concurrent-collections-tests test_main.cpp)
+target_link_libraries(concurrent-collections-tests PRIVATE concurrent-collections-cpp)
+target_compile_features(concurrent-collections-tests PRIVATE cxx_std_20)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(concurrent-collections-tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+add_test(NAME concurrent-collections-tests COMMAND concurrent-collections-tests)

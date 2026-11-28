@@ -1,0 +1,11 @@
+/build/
+/out/
+/cmake-build-*/
+/CMakeFiles/
+/CMakeCache.txt
+/Testing/
+/compile_commands.json
+*.user
+*.suo
+.vs/
+.idea/
