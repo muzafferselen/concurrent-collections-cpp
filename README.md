@@ -29,3 +29,14 @@ ctest --test-dir build --output-on-failure
 ```
 
 The project requires CMake 3.20+ and a C++20 compiler. Tests use only the standard library and use joinable threads; no detached threads or external test framework are required.
+
+## Install and consume
+
+```powershell
+cmake -S . -B build
+cmake --install build --prefix install
+```
+
+Consumers can use `find_package(concurrent-collections-cpp CONFIG REQUIRED)` and link `concurrent-collections-cpp::concurrent-collections-cpp`. `find()` returns a copy and requires a copy-constructible mapped value; `snapshot()` additionally requires a copy-constructible key. `contains()` supports move-only mapped values.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CHANGELOG.md](CHANGELOG.md).
