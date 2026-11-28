@@ -9,3 +9,4 @@
 *.suo
 .vs/
 .idea/
+CMakeUserPresets.json
