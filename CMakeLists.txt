@@ -1,12 +1,40 @@
 cmake_minimum_required(VERSION 3.20)
-project(concurrent-collections-cpp VERSION 0.1.0 LANGUAGES CXX)
+project(concurrent-collections-cpp VERSION 0.2.0 LANGUAGES CXX)
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
 
 add_library(concurrent-collections-cpp INTERFACE)
 add_library(concurrent-collections-cpp::concurrent-collections-cpp ALIAS concurrent-collections-cpp)
-target_include_directories(concurrent-collections-cpp INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+target_include_directories(concurrent-collections-cpp INTERFACE
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_compile_features(concurrent-collections-cpp INTERFACE cxx_std_20)
+
+option(CONCURRENT_COLLECTIONS_ENABLE_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
+option(CONCURRENT_COLLECTIONS_ENABLE_THREAD_SANITIZER "Enable ThreadSanitizer" OFF)
+if(CONCURRENT_COLLECTIONS_ENABLE_SANITIZERS AND CONCURRENT_COLLECTIONS_ENABLE_THREAD_SANITIZER)
+  message(FATAL_ERROR "Address/undefined sanitizers cannot be combined with ThreadSanitizer")
+endif()
+if(CONCURRENT_COLLECTIONS_ENABLE_SANITIZERS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+if(CONCURRENT_COLLECTIONS_ENABLE_THREAD_SANITIZER AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=thread)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)
   add_subdirectory(tests)
 endif()
+
+install(TARGETS concurrent-collections-cpp EXPORT concurrent-collections-cppTargets INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/${PROJECT_NAME}")
+set(CONCURRENT_COLLECTIONS_CMAKE_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME}")
+configure_package_config_file(cmake/concurrent-collections-cppConfig.cmake.in "${CMAKE_CURRENT_BINARY_DIR}/concurrent-collections-cppConfig.cmake" INSTALL_DESTINATION "${CONCURRENT_COLLECTIONS_CMAKE_DIR}")
+write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/concurrent-collections-cppConfigVersion.cmake" VERSION "${PROJECT_VERSION}" COMPATIBILITY SameMajorVersion ARCH_INDEPENDENT)
+install(EXPORT concurrent-collections-cppTargets FILE concurrent-collections-cppTargets.cmake NAMESPACE concurrent-collections-cpp:: DESTINATION "${CONCURRENT_COLLECTIONS_CMAKE_DIR}")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/concurrent-collections-cppConfig.cmake" "${CMAKE_CURRENT_BINARY_DIR}/concurrent-collections-cppConfigVersion.cmake" DESTINATION "${CONCURRENT_COLLECTIONS_CMAKE_DIR}")
