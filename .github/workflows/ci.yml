@@ -1,0 +1,36 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, compiler: gcc, cxx: g++ }
+          - { os: ubuntu-24.04, compiler: clang, cxx: clang++ }
+          - { os: windows-2022, compiler: msvc, cxx: cl }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DBUILD_TESTING=ON -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+      - name: Build
+        run: cmake --build build --config Debug --parallel
+      - name: Test
+        run: ctest --test-dir build -C Debug --output-on-failure
+  sanitizers:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build-sanitized -DBUILD_TESTING=ON -DCONCURRENT_COLLECTIONS_ENABLE_SANITIZERS=ON
+      - name: Build and test
+        run: cmake --build build-sanitized --parallel && ctest --test-dir build-sanitized --output-on-failure
+  thread-sanitizer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build-tsan -DBUILD_TESTING=ON -DCONCURRENT_COLLECTIONS_ENABLE_THREAD_SANITIZER=ON
+      - name: Build and test
+        run: cmake --build build-tsan --parallel && ctest --test-dir build-tsan --output-on-failure
