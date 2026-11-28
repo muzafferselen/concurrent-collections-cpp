@@ -1,0 +1,4 @@
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/concurrent-collections-cppTargets.cmake")
+check_required_components(concurrent-collections-cpp)
