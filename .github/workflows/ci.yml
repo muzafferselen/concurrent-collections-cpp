@@ -1,36 +1,46 @@
 name: CI
 on: [push, pull_request]
+
+permissions:
+  contents: read
+
 jobs:
   build:
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, compiler: gcc, cxx: g++ }
-          - { os: ubuntu-24.04, compiler: clang, cxx: clang++ }
-          - { os: windows-2022, compiler: msvc, cxx: cl }
+          - { os: ubuntu-24.04, compiler: gcc, config: Debug, configure_args: -DCMAKE_CXX_COMPILER=g++ }
+          - { os: ubuntu-24.04, compiler: gcc, config: Release, configure_args: -DCMAKE_CXX_COMPILER=g++ }
+          - { os: ubuntu-24.04, compiler: clang, config: Debug, configure_args: -DCMAKE_CXX_COMPILER=clang++ }
+          - { os: ubuntu-24.04, compiler: clang, config: Release, configure_args: -DCMAKE_CXX_COMPILER=clang++ }
+          - { os: windows-2022, compiler: msvc, config: Debug, configure_args: '' }
+          - { os: windows-2022, compiler: msvc, config: Release, configure_args: '' }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S . -B build -DBUILD_TESTING=ON -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+        run: cmake -S . -B build -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=${{ matrix.config }} ${{ matrix.configure_args }}
       - name: Build
-        run: cmake --build build --config Debug --parallel
+        run: cmake --build build --config ${{ matrix.config }} --parallel
       - name: Test
-        run: ctest --test-dir build -C Debug --output-on-failure
+        run: ctest --test-dir build -C ${{ matrix.config }} --timeout 90 --output-on-failure
   sanitizers:
+    timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Configure
         run: cmake -S . -B build-sanitized -DBUILD_TESTING=ON -DCONCURRENT_COLLECTIONS_ENABLE_SANITIZERS=ON
       - name: Build and test
-        run: cmake --build build-sanitized --parallel && ctest --test-dir build-sanitized --output-on-failure
+        run: cmake --build build-sanitized --parallel && ctest --test-dir build-sanitized --timeout 90 --output-on-failure
   thread-sanitizer:
+    timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Configure
         run: cmake -S . -B build-tsan -DBUILD_TESTING=ON -DCONCURRENT_COLLECTIONS_ENABLE_THREAD_SANITIZER=ON
       - name: Build and test
-        run: cmake --build build-tsan --parallel && ctest --test-dir build-tsan --output-on-failure
+        run: cmake --build build-tsan --parallel && ctest --test-dir build-tsan --timeout 90 --output-on-failure
