@@ -3,6 +3,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
+#include <exception>
 #include <mutex>
 #include <optional>
 #include <utility>
@@ -26,15 +27,24 @@ public:
 private:
   std::optional<T> take_locked(std::unique_lock<std::mutex>& lock) {
     if (values_.empty()) return std::nullopt;
-    try {
-      std::optional<T> value{std::move(values_.back())};
-      values_.pop_back();
-      return value;
-    } catch (...) {
-      lock.unlock();
-      available_.notify_one();
-      throw;
-    }
+    const int exception_count = std::uncaught_exceptions();
+    struct Completion {
+      std::vector<T>& values;
+      std::unique_lock<std::mutex>& lock;
+      std::condition_variable& available;
+      int exception_count;
+
+      ~Completion() noexcept {
+        if (std::uncaught_exceptions() == exception_count) {
+          values.pop_back();
+          lock.unlock();
+        } else {
+          lock.unlock();
+          available.notify_one();
+        }
+      }
+    } completion{values_, lock, available_, exception_count};
+    return std::optional<T>{std::in_place, std::move(values_.back())};
   }
   mutable std::mutex mutex_; std::condition_variable available_; std::vector<T> values_; bool closed_ = false;
 };
