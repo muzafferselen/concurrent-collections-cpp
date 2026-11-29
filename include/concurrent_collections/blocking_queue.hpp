@@ -29,7 +29,13 @@ public:
     std::unique_lock lock(mutex_);
     not_full_.wait(lock, [this] { return closed_ || queue_.size() < capacity_; });
     if (closed_) return false;
-    queue_.emplace_back(std::forward<Args>(args)...);
+    try {
+      queue_.emplace_back(std::forward<Args>(args)...);
+    } catch (...) {
+      lock.unlock();
+      not_full_.notify_one();
+      throw;
+    }
     lock.unlock(); not_empty_.notify_one(); return true;
   }
   template <class... Args> bool try_emplace(Args&&... args) {
@@ -41,7 +47,13 @@ public:
   template <class Rep, class Period, class... Args> bool wait_emplace_for(const std::chrono::duration<Rep, Period>& timeout, Args&&... args) {
     std::unique_lock lock(mutex_);
     if (!not_full_.wait_for(lock, timeout, [this] { return closed_ || queue_.size() < capacity_; }) || closed_) return false;
-    queue_.emplace_back(std::forward<Args>(args)...);
+    try {
+      queue_.emplace_back(std::forward<Args>(args)...);
+    } catch (...) {
+      lock.unlock();
+      not_full_.notify_one();
+      throw;
+    }
     lock.unlock(); not_empty_.notify_one(); return true;
   }
   std::optional<T> pop() {
@@ -67,7 +79,17 @@ public:
 private:
   std::optional<T> take_locked(std::unique_lock<std::mutex>& lock) {
     if (queue_.empty()) return std::nullopt;
-    T value = std::move(queue_.front()); queue_.pop_front(); lock.unlock(); not_full_.notify_one(); return value;
+    try {
+      std::optional<T> value{std::move(queue_.front())};
+      queue_.pop_front();
+      lock.unlock();
+      not_full_.notify_one();
+      return value;
+    } catch (...) {
+      lock.unlock();
+      not_empty_.notify_one();
+      throw;
+    }
   }
   const std::size_t capacity_; mutable std::mutex mutex_; std::condition_variable not_empty_, not_full_; std::deque<T> queue_; bool closed_ = false;
 };
