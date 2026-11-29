@@ -1,23 +1,82 @@
-set(source_dir "@CMAKE_SOURCE_DIR@")
 set(build_dir "@CMAKE_BINARY_DIR@")
-set(stage_dir "@PACKAGE_TEST_STAGE@")
+set(stage_root "@PACKAGE_TEST_STAGE@")
 set(consumer_source "@CMAKE_CURRENT_SOURCE_DIR@/consumer")
-set(consumer_build "@CMAKE_CURRENT_BINARY_DIR@/consumer-build")
-set(consumer_executable "${consumer_build}/consumer@CMAKE_EXECUTABLE_SUFFIX@")
+set(consumer_build_root "@CMAKE_CURRENT_BINARY_DIR@/consumer-build")
+set(multi_config "@PACKAGE_TEST_MULTI_CONFIG@")
+
+if(multi_config)
+  if(NOT DEFINED package_test_config OR package_test_config STREQUAL "")
+    message(FATAL_ERROR "package_test_config is required for multi-config generators")
+  endif()
+
+  set(stage_dir "${stage_root}/${package_test_config}")
+  set(consumer_build "${consumer_build_root}/${package_test_config}")
+else()
+  set(stage_dir "${stage_root}")
+  set(consumer_build "${consumer_build_root}")
+endif()
+
 file(REMOVE_RECURSE "${stage_dir}" "${consumer_build}")
-execute_process(COMMAND "@CMAKE_COMMAND@" --install "${build_dir}" --prefix "${stage_dir}" RESULT_VARIABLE result)
+
+set(install_command "@CMAKE_COMMAND@" --install "${build_dir}" --prefix "${stage_dir}")
+if(multi_config)
+  list(APPEND install_command --config "${package_test_config}")
+endif()
+execute_process(COMMAND ${install_command} RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
   message(FATAL_ERROR "package installation failed")
 endif()
-execute_process(COMMAND "@CMAKE_COMMAND@" -S "${consumer_source}" -B "${consumer_build}" -G "@CMAKE_GENERATOR@" -Dconcurrent-collections-cpp_DIR=${stage_dir}/lib/cmake/concurrent-collections-cpp -DCMAKE_FIND_USE_PACKAGE_REGISTRY=FALSE -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=FALSE RESULT_VARIABLE result)
+
+set(consumer_configure_command
+    "@CMAKE_COMMAND@"
+    -S "${consumer_source}"
+    -B "${consumer_build}"
+    -G "@CMAKE_GENERATOR@"
+    "-DCMAKE_PREFIX_PATH:PATH=${stage_dir}"
+    -DCMAKE_FIND_USE_PACKAGE_REGISTRY=FALSE
+    -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=FALSE)
+
+set(generator_platform "@PACKAGE_TEST_GENERATOR_PLATFORM@")
+if(NOT generator_platform STREQUAL "")
+  list(APPEND consumer_configure_command -A "${generator_platform}")
+endif()
+
+set(generator_toolset "@PACKAGE_TEST_GENERATOR_TOOLSET@")
+if(NOT generator_toolset STREQUAL "")
+  list(APPEND consumer_configure_command -T "${generator_toolset}")
+endif()
+
+set(cxx_compiler "@PACKAGE_TEST_CXX_COMPILER@")
+if(NOT cxx_compiler STREQUAL "")
+  list(APPEND consumer_configure_command "-DCMAKE_CXX_COMPILER:FILEPATH=${cxx_compiler}")
+endif()
+
+if(NOT multi_config)
+  set(build_type "@CMAKE_BUILD_TYPE@")
+  if(NOT build_type STREQUAL "")
+    list(APPEND consumer_configure_command "-DCMAKE_BUILD_TYPE:STRING=${build_type}")
+  endif()
+endif()
+
+execute_process(COMMAND ${consumer_configure_command} RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
   message(FATAL_ERROR "consumer configuration failed")
 endif()
-execute_process(COMMAND "@CMAKE_COMMAND@" --build "${consumer_build}" RESULT_VARIABLE result)
+
+set(consumer_build_command "@CMAKE_COMMAND@" --build "${consumer_build}")
+if(multi_config)
+  list(APPEND consumer_build_command --config "${package_test_config}")
+endif()
+execute_process(COMMAND ${consumer_build_command} RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
   message(FATAL_ERROR "consumer build failed")
 endif()
-execute_process(COMMAND "${consumer_executable}" RESULT_VARIABLE result)
+
+set(consumer_test_command "@CMAKE_CTEST_COMMAND@" --test-dir "${consumer_build}" --output-on-failure)
+if(multi_config)
+  list(APPEND consumer_test_command -C "${package_test_config}")
+endif()
+execute_process(COMMAND ${consumer_test_command} RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
-  message(FATAL_ERROR "consumer run failed")
+  message(FATAL_ERROR "consumer test failed")
 endif()
