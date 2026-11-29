@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, compiler: gcc, config: Debug, configure_args: -DCMAKE_CXX_COMPILER=g++ }
+          - { os: ubuntu-24.04, compiler: gcc, config: Debug, configure_args: -DCMAKE_CXX_COMPILER=g++ -DCONCURRENT_COLLECTIONS_TEST_NO_ELIDE=ON }
           - { os: ubuntu-24.04, compiler: gcc, config: Release, configure_args: -DCMAKE_CXX_COMPILER=g++ }
           - { os: ubuntu-24.04, compiler: clang, config: Debug, configure_args: -DCMAKE_CXX_COMPILER=clang++ }
           - { os: ubuntu-24.04, compiler: clang, config: Release, configure_args: -DCMAKE_CXX_COMPILER=clang++ }

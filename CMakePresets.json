@@ -3,8 +3,9 @@
   "cmakeMinimumRequired": { "major": 3, "minor": 20, "patch": 0 },
   "configurePresets": [
     { "name": "gcc-debug", "generator": "Ninja", "binaryDir": "${sourceDir}/build/gcc-debug", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "BUILD_TESTING": "ON" } },
-    { "name": "gcc-sanitizers", "inherits": "gcc-debug", "binaryDir": "${sourceDir}/build/gcc-sanitizers", "cacheVariables": { "CONCURRENT_COLLECTIONS_ENABLE_SANITIZERS": "ON" } }
+    { "name": "gcc-sanitizers", "inherits": "gcc-debug", "binaryDir": "${sourceDir}/build/gcc-sanitizers", "cacheVariables": { "CONCURRENT_COLLECTIONS_ENABLE_SANITIZERS": "ON" } },
+    { "name": "gcc-no-elide", "inherits": "gcc-debug", "binaryDir": "${sourceDir}/build/gcc-no-elide", "cacheVariables": { "CONCURRENT_COLLECTIONS_TEST_NO_ELIDE": "ON" } }
   ],
-  "buildPresets": [{ "name": "gcc-debug", "configurePreset": "gcc-debug" }, { "name": "gcc-sanitizers", "configurePreset": "gcc-sanitizers" }],
-  "testPresets": [{ "name": "gcc-debug", "configurePreset": "gcc-debug", "output": { "outputOnFailure": true } }, { "name": "gcc-sanitizers", "configurePreset": "gcc-sanitizers", "output": { "outputOnFailure": true } }]
+  "buildPresets": [{ "name": "gcc-debug", "configurePreset": "gcc-debug" }, { "name": "gcc-sanitizers", "configurePreset": "gcc-sanitizers" }, { "name": "gcc-no-elide", "configurePreset": "gcc-no-elide" }],
+  "testPresets": [{ "name": "gcc-debug", "configurePreset": "gcc-debug", "output": { "outputOnFailure": true } }, { "name": "gcc-sanitizers", "configurePreset": "gcc-sanitizers", "output": { "outputOnFailure": true } }, { "name": "gcc-no-elide", "configurePreset": "gcc-no-elide", "output": { "outputOnFailure": true } }]
 }

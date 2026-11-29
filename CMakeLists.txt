@@ -7,16 +7,21 @@ include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 include(CTest)
 
+set(THREADS_PREFER_PTHREAD_FLAG TRUE)
+find_package(Threads REQUIRED)
+
 add_library(concurrent-collections-cpp INTERFACE)
 add_library(concurrent-collections-cpp::concurrent-collections-cpp ALIAS concurrent-collections-cpp)
 target_include_directories(concurrent-collections-cpp INTERFACE
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_compile_features(concurrent-collections-cpp INTERFACE cxx_std_20)
+target_link_libraries(concurrent-collections-cpp INTERFACE Threads::Threads)
 
 option(CONCURRENT_COLLECTIONS_ENABLE_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
 option(CONCURRENT_COLLECTIONS_ENABLE_THREAD_SANITIZER "Enable ThreadSanitizer" OFF)
 option(CONCURRENT_COLLECTIONS_BUILD_BENCHMARKS "Build local diagnostic benchmarks" OFF)
+option(CONCURRENT_COLLECTIONS_TEST_NO_ELIDE "Disable copy elision for repository tests" OFF)
 if(CONCURRENT_COLLECTIONS_ENABLE_SANITIZERS AND CONCURRENT_COLLECTIONS_ENABLE_THREAD_SANITIZER)
   message(FATAL_ERROR "Address/undefined sanitizers cannot be combined with ThreadSanitizer")
 endif()
@@ -27,6 +32,9 @@ if(CONCURRENT_COLLECTIONS_ENABLE_SANITIZERS OR CONCURRENT_COLLECTIONS_ENABLE_THR
   if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
     message(FATAL_ERROR "Sanitizers are supported only with GNU, Clang, or AppleClang compilers")
   endif()
+endif()
+if(CONCURRENT_COLLECTIONS_TEST_NO_ELIDE AND NOT BUILD_TESTING)
+  message(FATAL_ERROR "CONCURRENT_COLLECTIONS_TEST_NO_ELIDE requires BUILD_TESTING=ON")
 endif()
 
 if(BUILD_TESTING)
