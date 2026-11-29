@@ -1,0 +1,3 @@
+add_executable(concurrent-collections-benchmark benchmark_main.cpp)
+target_link_libraries(concurrent-collections-benchmark PRIVATE concurrent-collections-cpp)
+target_compile_features(concurrent-collections-benchmark PRIVATE cxx_std_20)
