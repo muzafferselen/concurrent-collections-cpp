@@ -6,9 +6,10 @@ A header-only C++20 collection library with explicit, conventional locking seman
 
 - `BlockingQueue<T>` is a bounded FIFO queue. `close()` wakes blocked producers and consumers, rejects future writes, and lets consumers drain queued values.
 - `ThreadSafeStack<T>` is a closeable LIFO stack with blocking, non-blocking, and timed pop operations.
+- `ThreadSafeLinkedList<T>` is an unbounded, closeable FIFO collection with blocking, non-blocking, and timed front-pop operations. It exposes ordered copies through `snapshot()` for copyable values, not iterators or references.
 - `ThreadSafeHashMap<K, V>` shards entries across `shared_mutex`-protected stripes. Reads return copies; it never exposes references or iterators that could outlive a lock. `snapshot`, `size`, `clear`, and `reserve` visit stripes sequentially, so they are safe but are not atomic across the full map while other threads mutate it. `reserve(count)` distributes the requested total capacity across stripes with ceiling division, so physical reserved capacity can exceed `count`.
 
-Collections are non-copyable and non-movable. They must outlive every thread that uses them. The library makes no lock-free claim. User types should preferably be nothrow movable and have non-throwing destructors. If construction or extraction throws after a blocking operation has been woken, the exception propagates, the collection remains valid, and another eligible waiter is notified so it can make progress. A throwing move during a pop may leave the retained extracted element moved-from. Custom `Hash`, `KeyEqual`, and stored types must be safe to invoke or copy concurrently; the standard defaults meet that expectation. Hash and equality objects must also remain stable and equivalent across the copies held by map stripes.
+Collections are non-copyable and non-movable. They must outlive every thread that uses them. The library makes no lock-free claim. User types should preferably be nothrow movable and have non-throwing destructors. If construction or extraction throws after a blocking operation has been woken, the exception propagates, the collection remains valid, and another eligible waiter is notified so it can make progress. An extracted element is removed only after its return object has been constructed successfully; a throwing move can still leave the retained element moved-from. Custom `Hash`, `KeyEqual`, and stored types must be safe to invoke or copy concurrently; the standard defaults meet that expectation. Hash and equality objects must also remain stable and equivalent across the copies held by map stripes.
 
 ## Use
 
@@ -42,15 +43,20 @@ Local MinGW installations without sanitizer runtime libraries can configure this
 
 ## Local diagnostic benchmark
 
-The optional benchmark has no dependencies and is disabled by default. Enable, build, and run it locally with:
+The optional benchmark is dependency-free, disabled by default, and excluded from CTest and CI. It compares the library collections with semantically equivalent single-mutex standard-library baselines; it is local diagnostic evidence, not a portable performance claim or comparison.
+
+Enable and build it locally with:
 
 ```powershell
 cmake -S . -B build-benchmark -DCONCURRENT_COLLECTIONS_BUILD_BENCHMARKS=ON
-cmake --build build-benchmark --target concurrent-collections-benchmark
-.\build-benchmark\benchmarks\concurrent-collections-benchmark.exe
+cmake --build build-benchmark --config Release --target concurrent-collections-benchmark
+New-Item -ItemType Directory -Force benchmark-artifacts
+.\build-benchmark\benchmarks\concurrent-collections-benchmark.exe --collection all --implementation both --scenario all --workers 4 --workload 100000 --warmup 1 --repetitions 5 --format both --output .\benchmark-artifacts\local-run
 ```
 
-It is not registered with CTest or run in CI. Its output is a local diagnostic only, not a portable performance claim or comparison.
+The executable validates all options before starting workers. Its configurable dimensions include workers, operations per worker, queue capacity, map stripes, read percentage, contention, payload size, warmups, repetitions, deterministic seed, and latency sampling stride. It reports successful/failed operations, throughput, sampled p50/p95/p99 latency, per-repetition data, and aggregate variance/scalability fields in CSV and JSON (`schema_version: 1`). Hostname is omitted by default; output parents must already exist, and the tool refuses to overwrite existing artifact files. `--format both` requires `--output`, which publishes a completion manifest only after its CSV and JSON artifacts are finalized.
+
+Use `--help` for the complete flag contract. Timed work begins only after workers are ready; setup, thread construction, output, and aggregation are excluded. Queue and stack workloads require at least two workers and close/drain; their scalability series begins at two workers. Map workloads run deterministic, genuinely concurrent mixed reads and writes, and map scalability begins at one worker. Re-running the same command and seed preserves the workload plan and validation semantics, but elapsed times and percentiles are intentionally not expected to match.
 
 ## Install and consume
 

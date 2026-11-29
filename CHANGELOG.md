@@ -10,4 +10,5 @@
 - Added sanitizer configuration (local MinGW validation requires sanitizer runtime libraries).
 - Scoped strict warnings and sanitizer instrumentation to repository test targets, preserving a clean installed consumer interface; repository targets now disable compiler extensions.
 - Added bounded CTest execution and CI job limits without changing the Debug/Release matrix or staged package-consumer flow.
-- Added an opt-in, dependency-free local diagnostic benchmark for queue, stack, and map operations; it is excluded from CTest and CI.
+- Replaced the opt-in dependency-free local benchmark with a configurable queue/stack/map framework, semantically equivalent single-mutex baselines, synchronized worker startup, deterministic workload sampling, and CSV/JSON diagnostic output; it remains excluded from CTest and CI.
+- Added `ThreadSafeLinkedList`, an unbounded coarse-lock FIFO collection with close-and-drain behavior, move-only extraction support, snapshot copies, deterministic concurrency tests, stress coverage, and installed-package validation.
